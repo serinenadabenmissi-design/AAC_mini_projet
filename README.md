@@ -53,7 +53,8 @@ Instances are generated deterministically via `generate(n, level, seed)` using c
 - **Correctness Verification:** **0 mismatches** across all 25 `Easy` instances — every exact algorithm (`brute_force`, `backtracking`, `divide_and_conquer`, `dynamic_prog`, `dynamic_prog_1d`) returned identical optimal values and feasible item sets.
 - **Exponential vs. Meet-in-the-Middle:** `divide_and_conquer` scales cleanly to $n = 30\text{–}35$ where $O(2^n)$ methods stall, matching the theoretical $\sim 2^{n/2}$ speedup.
 - **Pseudo-Polynomial Limit of DP:** Fixing $n = 100$ and scaling $W$ yields a log-log runtime slope of $\approx 1.05$ (theory: $1.00$), confirming $\Theta(nW)$ scaling — and explaining why `Hard` instances ($W \sim 10^7\text{–}10^8$) defeat DP via `MEMOUT`.
-- **Greedy Quality:** Runs in sub-millisecond time even at $n = 1000$, with low average optimality gaps ($< 1.3\%$) on random `Easy`/`Medium` instances.
+- **Greedy Quality:** Runs in about 1-2 ms at $n = 1000$ (1.49 ms mean on `Hard`), with low mean optimality gaps ($< 1.3\%$ on `Easy`/`Medium`, $\le 0.83\%$ mean on `Hard`; max 1.54%). `max(greedy, best single)` never improved the 75 random instances, but it fixes the adversarial family (gap 99.9998% -> 0%, see `adversarial_greedy.md`).
+- **Hard level reference values:** the pure-Python DP gives `MEMOUT` (512 MB guard), so `hard_reference.py` adds a numpy `int32` 1D DP (`dynamic_prog_np`) giving the true optimum for $n \le 200$, plus the LP (Dantzig) upper bound for every $n$ (used for $n = 500, 1000$).
 
 ---
 
@@ -77,38 +78,61 @@ Instances are generated deterministically via `generate(n, level, seed)` using c
 
 ```text
 AAC_mini_projet/
-├── mini_projet.ipynb        # Main Jupyter Notebook (algorithms, complexity, benchmark, plots)
-├── results.csv              # Raw benchmark results (all levels, n values, and seeds)
-├── plot_runtime_easy.png    # Runtime vs n — Easy level
-├── plot_runtime_medium.png  # Runtime vs n — Medium level
-├── plot_runtime_hard.png    # Runtime vs n — Hard level
-├── plot_dp_vs_W.png         # DP runtime & peak memory vs W (1D vs 2D bytearray)
-├── plot_greedy_gap.png      # Greedy optimality gap (%) vs n
-└── README.md                # Project overview and usage guide
+├── knapsack.py                      # Source code: 5 algorithms, generate(), verify(), main() CLI, benchmark
+├── mini_projet.ipynb                # Same code + experiments in notebook form
+├── hard_reference.py                # Exact (numpy DP, n<=200) and LP-bound references for the Hard level
+├── analysis.py                      # Builds tables (mean/min/max), gap table, largest-n table, gap plot
+├── results.csv                      # Raw benchmark (525 rows; 10 s time limit, Windows 11)
+├── hard_reference.csv               # Hard level: greedy, variant, LP upper bound, exact OPT (n<=200)
+├── tables_runtime_mean_min_max.md   # Runtime tables: mean [min - max] per level / n / algorithm
+├── tables_greedy_gap.md             # Greedy gap, Easy + Medium + Hard
+├── table_largest_n.md               # Largest n solved (with the time limit actually used)
+├── adversarial_greedy.md            # Family (1,2),(M,M), W=M: gap -> 100 %, variant fixes it
+├── plot_runtime_{easy,medium,hard}.png
+├── plot_dp_vs_W.png
+├── plot_greedy_gap.png              # Easy, Medium and Hard (log-log)
+├── 0_1 Knapsack Problem — FINAL REPORT.pdf # 10-page integrated final report
+└── archive/                         # original 9-page report (kept for reference only)
+├── REPORT_ADDENDUM.md               # Source of the integrated corrections
+└── README.md
 ```
 
 ---
 
 ## Getting Started
 
-### 1. Clone the Repository
 ```bash
-git clone [https://github.com/serinenadabenmissi-design/AAC_mini_projet.git](https://github.com/serinenadabenmissi-design/AAC_mini_projet.git)
+git clone https://github.com/serinenadabenmissi-design/AAC_mini_projet.git
 cd AAC_mini_projet
+pip install numpy pandas matplotlib tabulate jupyter
 ```
 
-### 2. Install Dependencies
+### Run one instance (`main()`: generation / execution / verification timing)
 ```bash
-pip install numpy pandas matplotlib jupyter
+python knapsack.py --level Easy   --n 20  --seed 42                     # all algorithms
+python knapsack.py --level Medium --n 100 --algorithm dynamic_prog_1d
+python knapsack.py --level Hard   --n 200 --algorithm greedy_variant
+python knapsack.py --level Hard   --n 100 --algorithm dynamic_prog_np --mem-limit-mb 1500
 ```
+Options: `--level {Easy,Medium,Hard}`, `--n`, `--seed`, `--algorithm`, `--time-limit` (seconds), `--mem-limit-mb`.
 
-### 3. Run the Notebook
+### Full benchmark -> `results.csv`
 ```bash
-jupyter notebook mini_projet.ipynb
+python knapsack.py --benchmark --time-limit 10   --out results.csv   # quick run (what is in this repo)
+python knapsack.py --benchmark --time-limit 1800 --out results.csv   # official 30-minute run (can take many hours)
+python hard_reference.py                                              # ~2 min, writes hard_reference.csv
+python analysis.py                                                    # tables + gap plot
 ```
-Execute **Run All** to verify correctness, inspect the `main()` end-to-end timing breakdown, regenerate `results.csv`, and reproduce all five figures.
+The notebook (`jupyter notebook mini_projet.ipynb`, *Run All*) reproduces the same results and the other figures.
 
 ---
 
-**Author:** [BENMISSI & RAMDANI]  
+**Author:** BENMISSI Serine Nada & RAMDANI Nourhane  
 **Course:** Advanced Algorithms and Complexity — 2026
+
+## Final submission notes
+
+- **Final report:** `0_1 Knapsack Problem — FINAL REPORT.pdf` (10 pages). It integrates the corrections and supplemental results from `REPORT_ADDENDUM.md`.
+- The submitted `results.csv` uses a **10 s per-run timeout**, not the assignment's 1800 s limit. The code supports the official 1800 s run with `--time-limit 1800`.
+- Machine: Windows 11, 16 GB RAM, Python 3.14.8; hardware and the 10 s limit are stated in Section 4 and on page 10 of the report.
+- `tables_runtime_mean_min_max.*`, `tables_greedy_gap.*`, `table_largest_n.md`, and `adversarial_greedy.*` contain the detailed generated results.
